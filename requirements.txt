@@ -1,0 +1,10 @@
+streamlit
+google-genai
+google-generativeai
+httpx2
+Pillow
+pandas
+gTTS
+requests
+qrcode[pil]
+pyserial
