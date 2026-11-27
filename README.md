@@ -132,3 +132,86 @@ What if we stop playing it safe and push **BioVision AI** into territory most fa
 - **Sensor Drift "Lie Detector":** Cross-checking two independent signals (like a gas/smoke sensor alongside temperature/humidity/wind or a second reading) so aging or drifting sensors get flagged instead of silently skewing alerts.
 - **Low-Battery "Survival Diet" Mode:** Automatically stretching sampling intervals, dimming non-essential visual extras, and prioritizing critical fire/stress alerts when power runs low.
 - **Field-Note "Story Mode" for Demos & Portfolios:** Turning raw sensor logs, crop rotation choices, and diagnostic runs into a clean narrative timeline so judges, teammates, or admissions reviewers can trace *why* a recommendation happened step by step.
+
+## 🧪 Desk Prototype: Sensors, Pinout & Working Arduino Code
+
+This setup reads three sensors on an Arduino (such as an Arduino Uno) and prints live readings over USB Serial at `115200` baud:
+
+* **Soil Moisture Sensor:** Measures moisture level through an analog output (`AO`).
+* **Gas / Smoke Sensor (e.g., MQ-2 / MQ-135):** Measures gas/smoke concentration through an analog output (`AO`) after warming up.
+* **Ultrasonic Distance Sensor ("Eye" Sensor — HC-SR04):** Uses two acoustic transducers (`TRIG` to send a pulse, `ECHO` to measure the bounce-back time) to calculate distance in `cm`.
+
+### Pin Connections (Arduino Uno)
+
+| Sensor | Sensor Pin | Arduino Pin | Notes |
+| :--- | :--- | :--- | :--- |
+| **Soil Moisture Sensor** | `VCC` | `5V` (or `3.3V`) | Check module rating |
+| **Soil Moisture Sensor** | `GND` | `GND` | Common ground |
+| **Soil Moisture Sensor** | `AO` | `A0` | Analog reading (`0–1023`) |
+| **Gas / Smoke Sensor** | `VCC` | `5V` | Heater + logic power |
+| **Gas / Smoke Sensor** | `GND` | `GND` | Common ground |
+| **Gas / Smoke Sensor** | `AO` | `A1` | Analog reading (`0–1023`) |
+| **HC-SR04 Distance ("Eye")** | `VCC` | `5V` | Ultrasonic power |
+| **HC-SR04 Distance ("Eye")** | `GND` | `GND` | Common ground |
+| **HC-SR04 Distance ("Eye")** | `TRIG` | `D9` | Trigger pulse output |
+| **HC-SR04 Distance ("Eye")** | `ECHO` | `D10` | Echo pulse input |
+
+### Working Arduino Code (`geodoc_sensors.ino`)
+
+```cpp
+// Pin assignments
+const int MOISTURE_PIN = A0; // Soil moisture analog output (AO)
+const int GAS_PIN      = A1; // Gas / smoke analog output (AO)
+const int TRIG_PIN     = 9;  // HC-SR04 ultrasonic trigger pin
+const int ECHO_PIN     = 10; // HC-SR04 ultrasonic echo pin
+
+long readDistanceCm() {
+  // Send a clean 10-microsecond pulse to trigger the ultrasonic burst
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+
+  // Read pulse travel time in microseconds (30 ms timeout ~ 500 cm max)
+  long duration = pulseIn(ECHO_PIN, HIGH, 30000);
+  if (duration == 0) {
+    return -1; // No echo received / out of range
+  }
+
+  // Convert round-trip time to distance in centimeters
+  return (duration * 0.0343) / 2;
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(MOISTURE_PIN, INPUT);
+  pinMode(GAS_PIN, INPUT);
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+
+  Serial.println("BioVision AI - Moisture, Gas & Ultrasonic Distance Ready");
+  delay(1000);
+}
+
+void loop() {
+  int moistureRaw = analogRead(MOISTURE_PIN);
+  int gasRaw      = analogRead(GAS_PIN);
+  long distanceCm = readDistanceCm();
+
+  Serial.print("Moisture_Raw:");
+  Serial.print(moistureRaw);
+  Serial.print(",Gas_Raw:");
+  Serial.print(gasRaw);
+  Serial.print(",Distance_Cm:");
+
+  if (distanceCm < 0) {
+    Serial.println("NA");
+  } else {
+    Serial.println(distanceCm);
+  }
+
+  delay(500);
+}
+```
